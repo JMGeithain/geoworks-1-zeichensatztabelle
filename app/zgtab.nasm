@@ -85,13 +85,13 @@ G1_METHOD 0x0004, meta_attach
 G1_METHOD 0x0057, view_closed
 vis_class_table:
  db 'G1VISCLS'
- dw 13
+ dw 12
  dw 0x2071,0x0049,0x007b,0x00c3
  dw 0x0c10,0x0c11,0x0c12,0x0c13
- dw 0x0c20,0x0c21,0x0c22,0x0c23,0x0c16
+ dw 0x0c20,0x0c21,0x0c22,0x0c16
  dw vis_draw,vis_exposed,vis_kbd_char,vis_start_select
  dw choose_berkeley,choose_roman,choose_sans,choose_mono
- dw choose_table,choose_copy,choose_info,choose_help,choose_all_fonts
+ dw choose_table,choose_copy,choose_info,choose_all_fonts
 
 app_open:
  push es
@@ -143,11 +143,6 @@ choose_table:
 choose_info:
  VIS_ENTER
  mov word [V_PANEL],1
- call redraw
- jmp vis_ret
-choose_help:
- VIS_ENTER
- mov word [V_PANEL],2
  call redraw
  jmp vis_ret
 choose_copy:
@@ -229,6 +224,8 @@ vis_kbd_char:
  or al,0x20
  cmp al,'f'
  je .font_open
+ cmp al,'k'
+ je .copy
  cmp al,'c'
  je .copy
  cmp al,' '
@@ -631,8 +628,6 @@ paint_table:
  call fill_rect
  cmp word [V_PANEL],1
  je .info_page
- cmp word [V_PANEL],2
- je .help_page
  mov cx,FONT_UI
  mov dx,10
  mov ax,10
@@ -915,9 +910,6 @@ paint_table:
 .info_page:
  call paint_info_page
  ret
-.help_page:
- call paint_help_page
- ret
 
 paint_info_page:
  mov cx,FONT_UI
@@ -948,45 +940,6 @@ paint_info_page:
  mov bx,228
  mov si,build_stamp
  mov cx,build_stamp_end-build_stamp
- call draw_text
- ret
-
-paint_help_page:
- ; Follow GeoZeit's help/info page hierarchy: Berkeley title and body,
- ; with a clear 18-point heading and comfortably spaced 12-point text.
- mov cx,FONT_DEFAULT
- mov dx,18
- mov ax,18
- call set_font
- mov ax,24
- mov bx,42
- mov si,help_title
- mov cx,help_title_end-help_title
- call draw_text
- mov cx,FONT_DEFAULT
- mov dx,12
- mov ax,12
- call set_font
- mov ax,24
- mov bx,82
- mov si,help_line1
- mov cx,help_line1_end-help_line1
- call draw_text
- mov bx,112
- mov si,help_line2
- mov cx,help_line2_end-help_line2
- call draw_text
- mov bx,142
- mov si,help_line3
- mov cx,help_line3_end-help_line3
- call draw_text
- mov bx,172
- mov si,help_line4
- mov cx,help_line4_end-help_line4
- call draw_text
- mov bx,202
- mov si,help_line5
- mov cx,help_line5_end-help_line5
  call draw_text
  ret
 
@@ -1158,7 +1111,7 @@ charbuf: db 0
 clip_name: db 'Zeichensatz Tabelle',0
 font_title: db 'Weitere Schriften'
 font_title_end:
-build_stamp: db 'Build: 20261126-UMLAUTCLIP1'
+build_stamp: db 'Build: 20261130-HILFECLIP2'
 build_stamp_end:
 font_label: db 'Schriftart:'
 font_label_end:
@@ -1197,18 +1150,6 @@ info_line4: db 'Apache-Lizenz 2.0'
 info_line4_end:
 info_line5: db 'GEOS-Zeichencodes 00 bis FF (kein Unicode).'
 info_line5_end:
-help_title: db 'Hilfe'
-help_title_end:
-help_line1: db 'Zeichen mit Maus oder Pfeiltasten auswaehlen.'
-help_line1_end:
-help_line2: db 'Vorschau und Hex-Code zeigen die Auswahl.'
-help_line2_end:
-help_line3: db 'Kopieren legt druckbare Zeichen in die Ablage.'
-help_line3_end:
-help_line4: db 'Weitere Schriften wechselt die Schriftart.'
-help_line4_end:
-help_line5: db 'Steuercodes 00-1F und 7F sind nicht kopierbar.'
-help_line5_end:
 %include "fontlist.inc"
 
 %include "g1clip.inc"

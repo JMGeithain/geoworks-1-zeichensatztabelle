@@ -22,15 +22,23 @@ zugehörigen `.FNT`-Datei.
   öffnet die scrollbare Schriftenliste mit Vorschau, **Übernehmen** und
   **Schließen**. Die Fontnamen stammen aus der installierten `FONT`- und
   `FONT_EURO`-Dateiliste der hier verwendeten GeoWorks-Installation.
-- **C** oder **Leertaste** kopiert ein druckbares Zeichen in die Zwischenablage.
+- **K**, **C** oder **Leertaste** kopiert ein druckbares Zeichen in die Zwischenablage.
 - Steuerzeichen `00`–`1F` und `7F` sind als Code sichtbar und nicht kopierbar.
 - Beim Start ist `A` ausgewählt, damit der Kopierknopf direkt mit einem
   druckbaren Zeichen geprüft werden kann. Der Status zeigt Kopiererfolg oder
-  einen Clipboard-Fehler an. Die Clipboard-Übergabe verwendet dieselbe
-  GeoWorks-1.28-Sequenz wie GeoZeit.
+  einen Clipboard-Fehler an. `app/g1clip.inc` ist unverändert die
+  funktionierende Datei aus GeoZeit: Text- **und** Kopfblock werden per
+  `VMAttach` an die Clipboard-Datei gehängt, Eigentümer ist der eigene Prozess,
+  Flags `4000h`.
 - Das Anwendungsicon stammt aus `icon/icon_zst.pcx` und wird beim Bauen in
   GEOS-Monikergrößen umgewandelt.
-- **Datei** enthält Zeichentabelle, Zeichen kopieren, Info und Hilfe.
+- **Datei** enthält Zeichentabelle, Zeichen kopieren und Info.
+- **Hilfe ▸ Hilfe zu Zeichensatz Tabelle** öffnet ein echtes GeoWorks-Hilfefenster
+  wie in GeoZeit (GenTextDisplay mit Überschriften, Aufzählungen und
+  Bildlaufleiste, Knöpfe *Seite hoch*, *Seite runter*, *Schließen*). Der Text
+  steht in `tools/help_de.txt` (UTF-8; `H` Überschrift, `T` Text, `B`
+  Aufzählung, `C` Fortsetzung, `S` hervorgehoben) und wird beim Bauen von
+  `tools/gen_helptext.py` in Text- und Formatläufe umgesetzt.
 - Unter dem Raster gibt es zusätzlich echte GEOS-Schaltflächen für **Weitere
   Schriften** und **Zeichen kopieren**. Die Schriftzeile zeigt den Namen der ausgewählten Schrift groß in deren Schrift;
   bei LED- und Symbolfonts bleibt der Name zur Lesbarkeit in Berkeley.

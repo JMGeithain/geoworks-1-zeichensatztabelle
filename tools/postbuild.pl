@@ -5,6 +5,7 @@ use lib (($ENV{SDK} || "../pcgeos-1-sdk-v2") . "/tools/lib");
 use PCGEOS::Geos1::Format qw(from_bytes);
 use PCGEOS::Geos1::Writer qw(build_geode);
 use PCGEOS::Ensemble12::Objects qw(object_block text_moniker SAME_BLOCK);
+use File::Basename qw(dirname);
 
 my ($in, $out, $icon_dir, $w, $h) = @ARGV;
 die "usage: postbuild.pl input.geo output.geo icon_dir width height\n" unless $h;
@@ -68,14 +69,25 @@ my $check=object_block(3,{
 die "interface block differs from the SDK output\n" unless $check eq $res[3]{data};
 
 my ($filemenu,$filemenu_m,$filemenu_hints)=(0x2a,0x2c,0x2e);
+# "Hilfe" is no longer a drawn page: it has its own menu with a real help
+# window (see below), exactly like GeoZeit.
 my @file_items=(['Zeichentabelle',0x0c20,0],['Zeichen kopieren',0x0c21,8],
-                ['Info',0x0c22,0],['Hilfe',0x0c23,0]);
+                ['Info',0x0c22,0]);
 my @file_chunks=map { [0x30+$_*4,0x32+$_*4] } 0..$#file_items;
 my ($fontmenu,$fontmenu_m,$fontmenu_hints)=(0x40,0x42,0x44);
 my @font_items=(['Berkeley',0x0c10],['Roman',0x0c11],['Sans',0x0c12],['Mono',0x0c13],
                 ['Weitere Schriften...',0x0c16]);
 my @font_chunks=map { [0x46+$_*4,0x48+$_*4] } 0..$#font_items;
 my ($tb,$tb_hints)=(0x74,0x72);
+# Help menu and help window, taken over from GeoZeit (tools/postbuild.pl there):
+# a GenInteraction (attrs 0x42) in the "Hilfe" menu opens by itself as a
+# dialog; inside a GenTextDisplay with character and paragraph runs (built by
+# tools/gen_helptext.py from tools/help_de.txt) and the buttons Seite hoch /
+# Seite runter (0x226B/0x226C to the text) and Schliessen.
+my ($hm,$hm_m,$hm_hints,$ht,$ht_m)=(0x76,0x78,0x7a,0x7c,0x7e);
+my %H=(dlgh=>0x80,text=>0x82,texth=>0x84,txt=>0x86,crun=>0x88,cel=>0x8a,prun=>0x8c,pel=>0x8e,
+       bar=>0x90,barh=>0x92,up=>0x94,upm=>0x96,dn=>0x98,dnm=>0x9a,cl=>0x9c,clm=>0x9e);
+my $help_dir=dirname($out);
 my $view=$mkview->([$filemenu,SAME_BLOCK]);
 # Match Bounce.GEO's GVI attributes. The former 0xd010 value let this view
 # expand with the desktop and made the app appear maximized at startup.
@@ -93,7 +105,7 @@ my %chunks=(
     $filemenu=>[base(80,sibling=>[$fontmenu,SAME_BLOCK],child=>[$file_chunks[0][0],SAME_BLOCK],moniker=>$filemenu_m,hints=>$filemenu_hints).pack('C',2),3],
     $filemenu_m=>[moniker('Datei',0),2],
     $filemenu_hints=>[pack('vv',0x4005,4),2],
-    $fontmenu=>[base(80,sibling=>[$tb,SAME_BLOCK],child=>[$font_chunks[0][0],SAME_BLOCK],moniker=>$fontmenu_m,hints=>$fontmenu_hints).pack('C',2),3],
+    $fontmenu=>[base(80,sibling=>[$hm,SAME_BLOCK],child=>[$font_chunks[0][0],SAME_BLOCK],moniker=>$fontmenu_m,hints=>$fontmenu_hints).pack('C',2),3],
     $fontmenu_m=>[moniker('Schrift',5),2],
     $fontmenu_hints=>[pack('vv',0x4005,4),2]
 );
@@ -125,8 +137,27 @@ for my $i (0..$#font_items) {
     $chunks{$trigger}=[base(68,sibling=>$sibling,moniker=>$mh,states=>0xc004).pack('vvv',0x22,0x1000|$vis_res,$msg),7];
     $chunks{$mh}=[moniker($label,0),2];
 }
+$chunks{$hm}=[base(80,sibling=>[$tb,SAME_BLOCK],child=>[$ht,SAME_BLOCK],moniker=>$hm_m,hints=>$hm_hints).pack('C',2),3];
+$chunks{$hm_m}=[moniker('Hilfe',0),2];
+$chunks{$hm_hints}=[pack('vv',0x4005,4),2];
+$chunks{$ht}=[base(80,sibling=>[$hm|1,SAME_BLOCK],child=>[$H{text},SAME_BLOCK],moniker=>$ht_m,hints=>$H{dlgh}).pack('C',0x42),3];
+$chunks{$ht_m}=[moniker('Hilfe zu Zeichensatz Tabelle',0),2];
+$chunks{$H{dlgh}}=[pack('v8',0x4041,0x10,0x10c7,0x1081,0,0,0x8300,0x8300),2];
+$chunks{$H{text}}=[base(85,sibling=>[$H{bar},SAME_BLOCK],hints=>$H{texth}).pack('v10',$H{txt},$H{crun},$H{prun},0,0,0x00c2,0xffff,0,0x01c0,16).pack('CC',0x22,0xc2),3];
+$chunks{$H{texth}}=[pack('v4',0x4200,8,0x600f,0),2];
+$chunks{$H{$_}}=[slurp("$help_dir/help_$_.bin"),2] for qw(txt crun cel prun pel);
+$chunks{$H{bar}}=[base(80,sibling=>[$ht|1,SAME_BLOCK],child=>[$H{up},SAME_BLOCK],hints=>$H{barh}).pack('C',0x82),3];
+$chunks{$H{barh}}=[pack('vv',0x4042,4),2];
+$chunks{$H{up}}=[base(68,sibling=>[$H{dn},SAME_BLOCK],moniker=>$H{upm}).pack('vvv',$H{text},SAME_BLOCK,0x226b),3];
+$chunks{$H{upm}}=[moniker('Seite hoch',0xff),2];
+$chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vvv',$H{text},SAME_BLOCK,0x226c),3];
+$chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
+$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
+$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
+die "file menu chunks overlap the font menu\n" if $file_chunks[-1][1]>=$fontmenu;
+die "font menu chunks overlap the toolbar\n" if $font_chunks[-1][1]>=0x68;
 $chunks{$view_h}[0]=$view;
-my $chunk_count=($tb+2-0x20)/2;
+my $chunk_count=($H{clm}+2-0x20)/2;
 $chunk_count++ if $chunk_count%2;
 $res[3]{data}=object_block(3,\%chunks,$chunk_count);
 

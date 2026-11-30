@@ -1,0 +1,47 @@
+# Zeichensatz Tabelle Hilfe -> echtes Hilfefenster (tools/gen_helptext.py).
+# Zeilen: "H " Ueberschrift, "T " Text, "B " Aufzaehlung, "C " Fortsetzung
+# einer Aufzaehlung, "S " hervorgehobene Zeile, leere Zeile = Absatzende.
+# Das Textobjekt bricht die Zeilen selbst um.
+S Zum Blättern in dieser Hilfe…
+B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster.
+
+H ÜBERSICHT
+T Die Zeichensatz Tabelle zeigt alle 256 Zeichen des GeoWorks-Zeichensatzes
+T (Codes 00 bis FF) in einem Raster aus 16 mal 16 Feldern. Die Zeichen werden in
+T der gewählten Schrift gezeichnet. So sieht man auf einen Blick, welche
+T Umlaute, Sonderzeichen und Symbole eine Schrift enthält, und kann ein
+T Zeichen in die Zwischenablage legen und in GeoWrite oder einem anderen
+T Programm einfügen.
+
+H ZEICHEN AUSWÄHLEN
+B Mit der Maus auf ein Feld klicken oder mit den Pfeiltasten wandern.
+C Am Rand geht es auf der anderen Seite weiter.
+B Oben neben dem Zeichenfeld steht der Code des gewählten Zeichens,
+C zum Beispiel 0x41 für A.
+B Beim Start ist das A ausgewählt.
+
+H ZEICHEN KOPIEREN
+B Zeichen kopieren (Menü Datei oder Knopf unter der Tabelle), Taste K,
+C C oder die Leertaste legt das gewählte Zeichen in die Zwischenablage.
+B Danach im Zielprogramm, etwa in GeoWrite, Bearbeiten > Einfügen wählen.
+B Die Steuerzeichen 00 bis 1F und 7F werden nur als Code gezeigt und
+C lassen sich nicht kopieren.
+
+H SCHRIFT WECHSELN
+B Das Menü Schrift enthält Berkeley, Roman, Sans und Mono.
+B Weitere Schriften… (Menü Schrift, Knopf unter der Tabelle oder Taste F)
+C öffnet eine Liste aller Schriften mit Vorschau. Mit den Pfeiltasten
+C auswählen, Enter übernimmt, Esc schließt die Liste.
+B Unter dem Schriftnamen steht der DOS-Name der Schriftdatei (.FNT).
+T Die Liste ist ein fester Stand der Schriften dieser GeoWorks-Installation.
+T Neu hinzugefügte Schriftdateien erscheinen erst nach einer Aktualisierung
+T des Programms.
+
+H WEITERE BEFEHLE
+B Datei > Zeichentabelle: zurück zur Tabelle.
+B Datei > Info: Version, Lizenz und Buildkennung. Esc führt zurück zur Tabelle.
+B Hilfe > Hilfe zu Zeichensatz Tabelle: dieses Fenster.
+
+H HINWEIS
+T Die Tabelle zeigt die Bytewerte des deutschen GeoWorks 1. Sie ist keine
+T Unicode-Tabelle: Dasselbe Zeichen kann unter Windows einen anderen Code haben.

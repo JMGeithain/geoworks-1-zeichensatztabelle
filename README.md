@@ -68,7 +68,7 @@ beenden, die Datei nach `GEOWORKS/WORLD` einer Testinstallation kopieren,
 GeoWorks neu starten und die App im GeoManager öffnen.
 
 Das Projekt verwendet den SDK-Adapter `ensemble12` (Kernel 622.3, UI 693.0)
-und 8086-NASM. `native_runtime_tested` ist noch nicht gesetzt: Der Quellstand
-muss mit dem SDK gebaut und anschließend in der passenden GeoWorks-1-Runtime
-interaktiv geprüft werden.
+und 8086-NASM. `native_runtime_tested` ist gesetzt: Build `20261130-HILFECLIP2`
+wurde in GeoWorks 1.28 interaktiv geprüft (Tabelle, Schriften, Kopieren in die
+Zwischenablage, Hilfefenster).
 

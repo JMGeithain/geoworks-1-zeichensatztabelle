@@ -4,6 +4,7 @@
 # Das Textobjekt bricht die Zeilen selbst um.
 S Zum Blättern in dieser Hilfe…
 B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster.
+B Schließen oder Esc schließt die Hilfe.
 
 H ÜBERSICHT
 T Die Zeichensatz Tabelle zeigt alle 256 Zeichen des GeoWorks-Zeichensatzes

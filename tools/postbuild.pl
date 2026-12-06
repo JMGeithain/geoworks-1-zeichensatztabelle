@@ -165,8 +165,11 @@ $chunks{$H{up}}=[base(68,sibling=>[$H{dn},SAME_BLOCK],moniker=>$H{upm}).pack('vv
 $chunks{$H{upm}}=[moniker('Seite hoch',0xff),2];
 $chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vvv',$H{text},SAME_BLOCK,0x226c),3];
 $chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
-$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
-$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
+# ESC closes the help window too: moniker byte 0xFE marks the cancel button
+# (as the Resource Editor sets it), plus the ESC accelerator 0x0F1B - the same
+# pattern as the OK button of the info dialog (BeispielApp 2.4).
+$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},accel=>0x0f1b,states=>0xc080).pack('vvv',0,0,0),3];
+$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xfe),2];
 # The group hangs in the Datei menu, not in the primary: as a child of the
 # primary it made GeoWorks open the main window almost screen-sized
 # (build 20261207-INFODLG1). The process opens the dialog itself (0x4197).

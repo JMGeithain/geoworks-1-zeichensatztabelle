@@ -91,7 +91,7 @@ my %H=(dlgh=>0x80,text=>0x82,texth=>0x84,txt=>0x86,crun=>0x88,cel=>0x8a,prun=>0x
        bar=>0x90,barh=>0x92,up=>0x94,upm=>0x96,dn=>0x98,dnm=>0x9a,cl=>0x9c,clm=>0x9e);
 my $help_dir=dirname($out);
 # "Info ueber Zeichensatz Tabelle", taken over from BeispielApp 2.4: a GenSummons
-# (84) in an invisible group (0x0C), so GeoWorks centres it on the screen. Inside
+# (84) in an invisible group (0x0C); GeoWorks centres it on the screen. Inside
 # a GenView of fixed size ($iw x $ih, output = process; app/info.inc paints the
 # centred text and the logo) and the reply bar (0x4042) with "OK" (default 0x4003,
 # state 0x80 closes, message 0x0C04; moniker byte 0xFE = cancel button: ESC).
@@ -123,7 +123,7 @@ my %chunks=(
 # A real GEOS toolbar, with native GenTrigger buttons. GeoZeit uses the same
 # GenInteraction/GenTrigger pattern rather than drawing button-looking text.
 my @tools=(['Weitere Schriften...',0x0c16],['Zeichen kopieren',0x0c21]);
-$chunks{$tb}=[base(80,sibling=>[$I{grp},SAME_BLOCK],child=>[0x68,SAME_BLOCK],hints=>$tb_hints).pack('C',2),3];
+$chunks{$tb}=[base(80,sibling=>[$primary_h|1,SAME_BLOCK],child=>[0x68,SAME_BLOCK],hints=>$tb_hints).pack('C',2),3];
 $chunks{$tb_hints}=[pack('vv',0x402b,4),2];
 for my $i (0..$#tools) {
     my ($label,$msg)=@{$tools[$i]};
@@ -135,7 +135,8 @@ for my $i (0..$#tools) {
 for my $i (0..$#file_items) {
     my ($label,$msg,$mnemonic)=@{$file_items[$i]};
     my ($trigger,$mh)=@{$file_chunks[$i]};
-    my $sibling=$i<$#file_items ? [$file_chunks[$i+1][0],SAME_BLOCK] : [$filemenu|1,SAME_BLOCK];
+    # the invisible info group is the last child of the Datei menu
+    my $sibling=$i<$#file_items ? [$file_chunks[$i+1][0],SAME_BLOCK] : [$I{grp},SAME_BLOCK];
     my @output=$msg==0x0c03 ? (0,0x1000) : (0x22,0x1000|$vis_res);
     $chunks{$trigger}=[base(68,sibling=>$sibling,moniker=>$mh,states=>0xc004).pack('vvv',@output,$msg),7];
     $chunks{$mh}=[moniker($label,$mnemonic),2];
@@ -166,7 +167,10 @@ $chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vv
 $chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
 $chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
 $chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
-$chunks{$I{grp}}=[base(80,sibling=>[$primary_h|1,SAME_BLOCK],child=>[$I{dlg},SAME_BLOCK]).pack('C',0x0c),3];
+# The group hangs in the Datei menu, not in the primary: as a child of the
+# primary it made GeoWorks open the main window almost screen-sized
+# (build 20261207-INFODLG1). The process opens the dialog itself (0x4197).
+$chunks{$I{grp}}=[base(80,sibling=>[$filemenu|1,SAME_BLOCK],child=>[$I{dlg},SAME_BLOCK]).pack('C',0x0c),3];
 $chunks{$I{dlg}}=[base(84,sibling=>[$I{grp}|1,SAME_BLOCK],child=>[$I{iview},SAME_BLOCK],moniker=>$I{dlg_m},hints=>$I{dlg_h}).pack('C12',0x62,(0)x10,0x80),3];
 $chunks{$I{dlg_m}}=[moniker("Info \x9fber $g->{long_name}",0xff),2];
 $chunks{$I{dlg_h}}=[pack('v4',0x401d,4,0x402a,4),2];

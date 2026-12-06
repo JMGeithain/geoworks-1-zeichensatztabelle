@@ -32,7 +32,14 @@ zugehörigen `.FNT`-Datei.
   Flags `4000h`.
 - Das Anwendungsicon stammt aus `icon/icon_zst.pcx` und wird beim Bauen in
   GEOS-Monikergrößen umgewandelt.
-- **Datei** enthält Zeichentabelle, Zeichen kopieren und Info.
+- **Datei** enthält *Zeichen kopieren* und *Info über Zeichensatz Tabelle*.
+- **Info über Zeichensatz Tabelle** ist ein echter GeoWorks-Dialog nach dem
+  Muster der BeispielApp 2.4: GeoWorks zeigt ihn mitten auf dem Bildschirm;
+  Programmname, Version, JME-Logo, Copyright, Lizenz, Hinweis zum Zeichensatz
+  und Buildkennung stehen jeweils zentriert (über die Berkeley-Zeichenbreiten
+  aus `app/berkwidth.inc` berechnet). Schließen mit **OK**, Enter oder **Esc**.
+  Code: `app/info.inc`, Objekte: `tools/postbuild.pl`, Logo: `app/logo.inc`
+  (aus `tools/gtsaboutlogo.goh` mit `tools/make_logo.py`).
 - **Hilfe ▸ Hilfe zu Zeichensatz Tabelle** öffnet ein echtes GeoWorks-Hilfefenster
   wie in GeoZeit (GenTextDisplay mit Überschriften, Aufzählungen und
   Bildlaufleiste, Knöpfe *Seite hoch*, *Seite runter*, *Schließen*). Der Text
@@ -42,11 +49,12 @@ zugehörigen `.FNT`-Datei.
 - Unter dem Raster gibt es zusätzlich echte GEOS-Schaltflächen für **Weitere
   Schriften** und **Zeichen kopieren**. Die Schriftzeile zeigt den Namen der ausgewählten Schrift groß in deren Schrift;
   bei LED- und Symbolfonts bleibt der Name zur Lesbarkeit in Berkeley.
-- Die Buildkennung steht nur auf der Info-Seite.
-- Das Fenster startet mit einem Inhaltsbereich von 540 × 350 Punkten. Wie bei
-  Bounce sind Start-/Mindestgröße und maximale Größe getrennt angegeben; die
-  Tabelle kann nur geringfügig bis 540 × 360 Punkte wachsen. In höheren Modi
-  startet sie weiterhin in der kleinen Fenstergröße.
+- Die Buildkennung steht nur im Info-Fenster.
+- Das Fenster startet mit einem Inhaltsbereich von 544 × 332 Punkten: genau
+  die Tabelle (Rahmen 14…529 × 58…318) plus 14 Punkte Rand ringsum.
+  Fehlermeldungen beim Kopieren stehen rot in der Kopfzeile, die Liste
+  *Weitere Schriften* liegt über der Tabelle (y 40…320). Die Größe steht in
+  `APP_W`/`APP_H` (`app/zgtab.nasm`), `build.sh` und `app/project.json`.
 - Die Fontliste enthält 105 unterschiedliche Font-IDs aus den bei dieser
   Installation vorhandenen `.FNT`-Dateien. Sie ist ein Snapshot; neue
   Fontdateien erfordern eine Aktualisierung von `app/fontlist.inc`.
@@ -68,7 +76,7 @@ beenden, die Datei nach `GEOWORKS/WORLD` einer Testinstallation kopieren,
 GeoWorks neu starten und die App im GeoManager öffnen.
 
 Das Projekt verwendet den SDK-Adapter `ensemble12` (Kernel 622.3, UI 693.0)
-und 8086-NASM. `native_runtime_tested` ist gesetzt: Build `20261130-HILFECLIP2`
-wurde in GeoWorks 1.28 interaktiv geprüft (Tabelle, Schriften, Kopieren in die
-Zwischenablage, Hilfefenster).
+und 8086-NASM. `native_runtime_tested` ist für Build `20261207-INFODLG1`
+(Info-Fenster, neue Fenstergröße) wieder zurückgesetzt, bis er in GeoWorks 1.28
+geprüft ist. Build `20261130-HILFECLIP2` lief dort fehlerfrei.
 

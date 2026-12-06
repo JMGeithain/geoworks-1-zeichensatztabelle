@@ -18,6 +18,6 @@ mkdir -p "$HERE/out"
 python3 "$HERE/tools/gen_helptext.py" 8a 8e "$HERE/out"
 python3 "$HERE/tools/build_icon.py" "$HERE/icon/icon_zst.pcx" "$HERE/out/icon"
 SDK="$SDK" perl "$HERE/tools/postbuild.pl" \
-    "$SDK/build/zgtab/zgtab.geo" "$HERE/out/ZGTAB.GEO" "$HERE/out/icon" 540 350
+    "$SDK/build/zgtab/zgtab.geo" "$HERE/out/ZGTAB.GEO" "$HERE/out/icon" 544 332  # = APP_W/APP_H in app/zgtab.nasm
 echo "Built: $HERE/out/ZGTAB.GEO"
 

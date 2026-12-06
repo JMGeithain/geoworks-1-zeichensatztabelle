@@ -25,7 +25,8 @@ my @res = map {{ data=>$_->{data}, flags=>$_->{flags},
 die "expected the 5 ensemble12 resources\n" unless @res == 5;
 
 my $nm = ord(substr($res[1]{data},0x46,1));
-die "process methods overlap the application data\n" if 0x52+6*$nm > 0xC0;
+# the app keeps its variables from DGROUP offset 0xAC on
+die "process methods overlap the application data\n" if 0x52+6*$nm > 0xAC;
 my $code = $res[2]{data};
 my $vt = index($code,'G1VISCLS');
 die "G1VISCLS table missing\n" if $vt < 0;
@@ -71,8 +72,9 @@ die "interface block differs from the SDK output\n" unless $check eq $res[3]{dat
 my ($filemenu,$filemenu_m,$filemenu_hints)=(0x2a,0x2c,0x2e);
 # "Hilfe" is no longer a drawn page: it has its own menu with a real help
 # window (see below), exactly like GeoZeit.
-my @file_items=(['Zeichentabelle',0x0c20,0],['Zeichen kopieren',0x0c21,8],
-                ['Info',0x0c22,0]);
+# "Info" is a real dialog now (see below); its trigger goes to the process
+# (output 0 / 0x1000, message 0x0C03), the others to the VisContent.
+my @file_items=(['Zeichen kopieren',0x0c21,8],["Info \x9fber $g->{long_name}",0x0c03,0]);
 my @file_chunks=map { [0x30+$_*4,0x32+$_*4] } 0..$#file_items;
 my ($fontmenu,$fontmenu_m,$fontmenu_hints)=(0x40,0x42,0x44);
 my @font_items=(['Berkeley',0x0c10],['Roman',0x0c11],['Sans',0x0c12],['Mono',0x0c13],
@@ -88,6 +90,15 @@ my ($hm,$hm_m,$hm_hints,$ht,$ht_m)=(0x76,0x78,0x7a,0x7c,0x7e);
 my %H=(dlgh=>0x80,text=>0x82,texth=>0x84,txt=>0x86,crun=>0x88,cel=>0x8a,prun=>0x8c,pel=>0x8e,
        bar=>0x90,barh=>0x92,up=>0x94,upm=>0x96,dn=>0x98,dnm=>0x9a,cl=>0x9c,clm=>0x9e);
 my $help_dir=dirname($out);
+# "Info ueber Zeichensatz Tabelle", taken over from BeispielApp 2.4: a GenSummons
+# (84) in an invisible group (0x0C), so GeoWorks centres it on the screen. Inside
+# a GenView of fixed size ($iw x $ih, output = process; app/info.inc paints the
+# centred text and the logo) and the reply bar (0x4042) with "OK" (default 0x4003,
+# state 0x80 closes, message 0x0C04; moniker byte 0xFE = cancel button: ESC).
+# D_DLG in app/zgtab.nasm must be $I{dlg}.
+my ($iw,$ih)=(360,262);
+my %I=(grp=>0xa0,dlg=>0xa2,dlg_m=>0xa4,dlg_h=>0xa6,iview=>0xa8,bar=>0xaa,bar_h=>0xac,
+       ok=>0xae,ok_m=>0xb0,ok_h=>0xb2);
 my $view=$mkview->([$filemenu,SAME_BLOCK]);
 # Match Bounce.GEO's GVI attributes. The former 0xd010 value let this view
 # expand with the desktop and made the app appear maximized at startup.
@@ -112,7 +123,7 @@ my %chunks=(
 # A real GEOS toolbar, with native GenTrigger buttons. GeoZeit uses the same
 # GenInteraction/GenTrigger pattern rather than drawing button-looking text.
 my @tools=(['Weitere Schriften...',0x0c16],['Zeichen kopieren',0x0c21]);
-$chunks{$tb}=[base(80,sibling=>[$primary_h|1,SAME_BLOCK],child=>[0x68,SAME_BLOCK],hints=>$tb_hints).pack('C',2),3];
+$chunks{$tb}=[base(80,sibling=>[$I{grp},SAME_BLOCK],child=>[0x68,SAME_BLOCK],hints=>$tb_hints).pack('C',2),3];
 $chunks{$tb_hints}=[pack('vv',0x402b,4),2];
 for my $i (0..$#tools) {
     my ($label,$msg)=@{$tools[$i]};
@@ -125,7 +136,8 @@ for my $i (0..$#file_items) {
     my ($label,$msg,$mnemonic)=@{$file_items[$i]};
     my ($trigger,$mh)=@{$file_chunks[$i]};
     my $sibling=$i<$#file_items ? [$file_chunks[$i+1][0],SAME_BLOCK] : [$filemenu|1,SAME_BLOCK];
-    $chunks{$trigger}=[base(68,sibling=>$sibling,moniker=>$mh,states=>0xc004).pack('vvv',0x22,0x1000|$vis_res,$msg),7];
+    my @output=$msg==0x0c03 ? (0,0x1000) : (0x22,0x1000|$vis_res);
+    $chunks{$trigger}=[base(68,sibling=>$sibling,moniker=>$mh,states=>0xc004).pack('vvv',@output,$msg),7];
     $chunks{$mh}=[moniker($label,$mnemonic),2];
 }
 for my $i (0..$#font_items) {
@@ -154,10 +166,21 @@ $chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vv
 $chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
 $chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
 $chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
+$chunks{$I{grp}}=[base(80,sibling=>[$primary_h|1,SAME_BLOCK],child=>[$I{dlg},SAME_BLOCK]).pack('C',0x0c),3];
+$chunks{$I{dlg}}=[base(84,sibling=>[$I{grp}|1,SAME_BLOCK],child=>[$I{iview},SAME_BLOCK],moniker=>$I{dlg_m},hints=>$I{dlg_h}).pack('C12',0x62,(0)x10,0x80),3];
+$chunks{$I{dlg_m}}=[moniker("Info \x9fber $g->{long_name}",0xff),2];
+$chunks{$I{dlg_h}}=[pack('v4',0x401d,4,0x402a,4),2];
+$chunks{$I{iview}}=[$mkview->([$I{bar},SAME_BLOCK],$iw,$ih),7];
+{ my $v=$chunks{$I{iview}}[0]; set16(\$v,0x32,$iw); set16(\$v,0x34,$ih); set16(\$v,0x36,$iw); set16(\$v,0x38,$ih); $chunks{$I{iview}}[0]=$v; }
+$chunks{$I{bar}}=[base(80,sibling=>[$I{dlg}|1,SAME_BLOCK],child=>[$I{ok},SAME_BLOCK],hints=>$I{bar_h}).pack('C',0x02),3];
+$chunks{$I{bar_h}}=[pack('vv',0x4042,4),2];
+$chunks{$I{ok}}=[base(68,sibling=>[$I{bar}|1,SAME_BLOCK],moniker=>$I{ok_m},accel=>0x0f1b,hints=>$I{ok_h},states=>0xc080).pack('vvv',0,0x1000,0x0c04),7];
+$chunks{$I{ok_m}}=[moniker('OK',0xfe),2];
+$chunks{$I{ok_h}}=[pack('vv',0x4003,4),2];
 die "file menu chunks overlap the font menu\n" if $file_chunks[-1][1]>=$fontmenu;
 die "font menu chunks overlap the toolbar\n" if $font_chunks[-1][1]>=0x68;
 $chunks{$view_h}[0]=$view;
-my $chunk_count=($H{clm}+2-0x20)/2;
+my $chunk_count=($I{ok_h}+2-0x20)/2;
 $chunk_count++ if $chunk_count%2;
 $res[3]{data}=object_block(3,\%chunks,$chunk_count);
 

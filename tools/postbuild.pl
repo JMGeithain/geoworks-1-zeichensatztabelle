@@ -68,6 +68,11 @@ my $check=object_block(3,{
     $view_h=>[$mkview->([$primary_h|1,SAME_BLOCK]),7]
 },6);
 die "interface block differs from the SDK output\n" unless $check eq $res[3]{data};
+# Window size at startup fitted to the content: window hint 0x4041 with 7,2 on
+# the primary, as in Schnecke and Rechner. Without it GeoWorks opens the main
+# window almost screen-sized.
+my $primary_hints=0xb4;
+set16(\$primary,0x18,$primary_hints);
 
 my ($filemenu,$filemenu_m,$filemenu_hints)=(0x2a,0x2c,0x2e);
 # "Hilfe" is no longer a drawn page: it has its own menu with a real help
@@ -170,9 +175,7 @@ $chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
 # pattern as the OK button of the info dialog (BeispielApp 2.4).
 $chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},accel=>0x0f1b,states=>0xc080).pack('vvv',0,0,0),3];
 $chunks{$H{clm}}=[moniker("Schlie\xa7en",0xfe),2];
-# The group hangs in the Datei menu, not in the primary: as a child of the
-# primary it made GeoWorks open the main window almost screen-sized
-# (build 20261207-INFODLG1). The process opens the dialog itself (0x4197).
+# The group hangs in the Datei menu; the process opens the dialog itself (0x4197).
 $chunks{$I{grp}}=[base(80,sibling=>[$filemenu|1,SAME_BLOCK],child=>[$I{dlg},SAME_BLOCK]).pack('C',0x0c),3];
 $chunks{$I{dlg}}=[base(84,sibling=>[$I{grp}|1,SAME_BLOCK],child=>[$I{iview},SAME_BLOCK],moniker=>$I{dlg_m},hints=>$I{dlg_h}).pack('C12',0x62,(0)x10,0x80),3];
 $chunks{$I{dlg_m}}=[moniker("Info \x9fber $g->{long_name}",0xff),2];
@@ -184,10 +187,11 @@ $chunks{$I{bar_h}}=[pack('vv',0x4042,4),2];
 $chunks{$I{ok}}=[base(68,sibling=>[$I{bar}|1,SAME_BLOCK],moniker=>$I{ok_m},accel=>0x0f1b,hints=>$I{ok_h},states=>0xc080).pack('vvv',0,0x1000,0x0c04),7];
 $chunks{$I{ok_m}}=[moniker('OK',0xfe),2];
 $chunks{$I{ok_h}}=[pack('vv',0x4003,4),2];
+$chunks{$primary_hints}=[pack('v2',0x4041,8).pack('v2',7,2),2];
 die "file menu chunks overlap the font menu\n" if $file_chunks[-1][1]>=$fontmenu;
 die "font menu chunks overlap the toolbar\n" if $font_chunks[-1][1]>=0x68;
 $chunks{$view_h}[0]=$view;
-my $chunk_count=($I{ok_h}+2-0x20)/2;
+my $chunk_count=($primary_hints+2-0x20)/2;
 $chunk_count++ if $chunk_count%2;
 $res[3]{data}=object_block(3,\%chunks,$chunk_count);
 

@@ -254,4 +254,4 @@ s_copy:  db '2026 ',0xA9,' by M',0x9A,'llerjaner',0
 s_auth:  db 'Johannes M',0x9A,'ller, Syhra',0
 s_lic:   db 'Apache-Lizenz 2.0',0
 s_codes: db 'GEOS-Zeichencodes 00 bis FF (kein Unicode)',0
-s_build: db 'Build: 20261207-INFODLG5',0
+s_build: db 'Build: 20261207-INFODLG6',0

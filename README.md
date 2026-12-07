@@ -76,7 +76,7 @@ beenden, die Datei nach `GEOWORKS/WORLD` einer Testinstallation kopieren,
 GeoWorks neu starten und die App im GeoManager öffnen.
 
 Das Projekt verwendet den SDK-Adapter `ensemble12` (Kernel 622.3, UI 693.0)
-und 8086-NASM. `native_runtime_tested` ist für Build `20261207-INFODLG6`
+und 8086-NASM. `native_runtime_tested` ist für Build `20261207-INFODLG7`
 (Info-Fenster, neue Fenstergröße) wieder zurückgesetzt, bis er in GeoWorks 1.28
 geprüft ist. Build `20261130-HILFECLIP2` lief dort fehlerfrei.
 

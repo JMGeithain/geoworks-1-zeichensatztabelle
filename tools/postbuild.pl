@@ -118,9 +118,11 @@ my %chunks=(
     $primary_h=>[$primary,3],
     $title_h=>[text_moniker($g->{long_name}),2],
     $view_h=>[$view,7],
-    $filemenu=>[base(80,sibling=>[$fontmenu,SAME_BLOCK],child=>[$file_chunks[0][0],SAME_BLOCK],moniker=>$filemenu_m,hints=>$filemenu_hints).pack('C',2),3],
-    $filemenu_m=>[moniker('Datei',0),2],
-    $filemenu_hints=>[pack('vv',0x4005,4),2],
+    # Datei menu as in GeoZeit and Rechner: hint 0x4047 makes it the Motif file
+    # menu (title "Datei" from the UI), which adds "Verlassen" by itself.
+    $filemenu=>[base(80,sibling=>[$fontmenu,SAME_BLOCK],child=>[$file_chunks[0][0],SAME_BLOCK],hints=>$filemenu_hints).pack('C',2),3],
+    $filemenu_m=>["\0",2],
+    $filemenu_hints=>[pack('v8',0x4005,4,0x4047,4,0x4006,4,0x4007,4),2],
     $fontmenu=>[base(80,sibling=>[$hm,SAME_BLOCK],child=>[$font_chunks[0][0],SAME_BLOCK],moniker=>$fontmenu_m,hints=>$fontmenu_hints).pack('C',2),3],
     $fontmenu_m=>[moniker('Schrift',5),2],
     $fontmenu_hints=>[pack('vv',0x4005,4),2]

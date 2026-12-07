@@ -4,6 +4,7 @@
 # Das Textobjekt bricht die Zeilen selbst um.
 S Zum Blättern in dieser Hilfe…
 B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster.
+B Schließen oder Esc schließt die Hilfe.
 
 H ÜBERSICHT
 T Die Zeichensatz Tabelle zeigt alle 256 Zeichen des GeoWorks-Zeichensatzes
@@ -38,8 +39,8 @@ T Neu hinzugefügte Schriftdateien erscheinen erst nach einer Aktualisierung
 T des Programms.
 
 H WEITERE BEFEHLE
-B Datei > Zeichentabelle: zurück zur Tabelle.
-B Datei > Info: Version, Lizenz und Buildkennung. Esc führt zurück zur Tabelle.
+B Datei > Info über Zeichensatz Tabelle: Fenster mit Version, Logo, Lizenz
+C und Buildkennung. OK, Enter oder Esc schließt es.
 B Hilfe > Hilfe zu Zeichensatz Tabelle: dieses Fenster.
 
 H HINWEIS

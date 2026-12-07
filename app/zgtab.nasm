@@ -6,6 +6,8 @@
 %define PROCESS_CLASS 0x40
 %define FONT_DEFAULT 0x0202         ; Berkeley bitmap font
 %define FONT_UI      0x0A00         ; Bison, compact labels and information
+%define APP_W 544                   ; view size: table frame 14..529 x 58..318
+%define APP_H 332                   ; plus 14 points margin (must match build.sh)
 %define GRID_X 16
 %define GRID_Y 60
 ; Glyph origins advance 32 points horizontally and 16 vertically.
@@ -25,10 +27,19 @@
 %define V_FDSTART 0xBC
 %define V_ODS     0xC0
 %define V_OSI     0xC2
-%define V_PANEL   0xC4
 %define V_FDROW   0xC6
 %define V_FDINDEX 0xC8
 %define V_COPY   0xCA
+; Info dialog (process side, pattern of BeispielApp 2.4)
+%define V_FW     0xCC      ; size of the info view while painting
+%define V_FH     0xCE
+%define V_INFO   0xD0      ; 1 = info dialog open
+%define V_WTAB   0xD2      ; Berkeley width table of the current size
+%define UI_RES   3         ; interface block
+%define D_DLG    0xA2      ; GenSummons "Info ueber Zeichensatz Tabelle" (tools/postbuild.pl)
+%define INFO_W   360       ; drawing area in the info dialog (also build.sh)
+%define INFO_H   262
+%define C_DLG    7         ; dialog grey (Motif)
 %define VIS_CLASS 0x100
 %define VIS_RES   11
 %define VIS_CHUNK 0x22
@@ -83,15 +94,19 @@ G1_METHOD 0x0a01, app_open
 G1_METHOD 0x0a03, app_close
 G1_METHOD 0x0004, meta_attach
 G1_METHOD 0x0057, view_closed
+G1_METHOD 0x0049, info_exposed
+G1_METHOD 0x007b, info_kbd_char
+G1_METHOD 0x0c03, menu_info
+G1_METHOD 0x0c04, info_ok
 vis_class_table:
  db 'G1VISCLS'
- dw 12
+ dw 10
  dw 0x2071,0x0049,0x007b,0x00c3
  dw 0x0c10,0x0c11,0x0c12,0x0c13
- dw 0x0c20,0x0c21,0x0c22,0x0c16
+ dw 0x0c21,0x0c16
  dw vis_draw,vis_exposed,vis_kbd_char,vis_start_select
  dw choose_berkeley,choose_roman,choose_sans,choose_mono
- dw choose_table,choose_copy,choose_info,choose_all_fonts
+ dw choose_copy,choose_all_fonts
 
 app_open:
  push es
@@ -102,7 +117,7 @@ app_open:
  mov word [V_FDOPEN],0
  mov word [V_FDSEL],0
  mov word [V_FDSTART],0
- mov word [V_PANEL],0
+ mov word [V_INFO],0
  mov di,PROCESS_CLASS
  KCALL 489
  retf
@@ -135,16 +150,6 @@ font_changed:
  call redraw
  jmp vis_ret
 
-choose_table:
- VIS_ENTER
- mov word [V_PANEL],0
- call redraw
- jmp vis_ret
-choose_info:
- VIS_ENTER
- mov word [V_PANEL],1
- call redraw
- jmp vis_ret
 choose_copy:
  VIS_ENTER
  call copy_selected
@@ -192,18 +197,6 @@ vis_super:
 
 vis_kbd_char:
  VIS_ENTER
- cmp word [V_PANEL],0
- je .font_check
- cmp cl,27
- jne .panel_eat
- mov word [V_PANEL],0
- call redraw
- mov ax,0x8000
- jmp vis_ret
-.panel_eat:
- mov ax,0x8000
- jmp vis_ret
-.font_check:
  cmp word [V_FDOPEN],0
  jne .font_dialog
  cmp ch,0xff
@@ -326,17 +319,12 @@ vis_kbd_char:
 
 vis_start_select:
  VIS_ENTER
- cmp word [V_PANEL],0
- je .font_dialog_check
- mov ax,0x8000
- jmp vis_ret
-.font_dialog_check:
  cmp word [V_FDOPEN],0
  jne .font_row
 .copy_grid_check:
  cmp cx,340
  jb .grid
- cmp cx,540
+ cmp cx,APP_W
  jae .grid
  cmp dx,18
  jb .grid
@@ -382,9 +370,9 @@ vis_start_select:
  jb .font_row_area
  cmp cx,434
  jae .font_row_area
- cmp dx,146
+ cmp dx,78
  jb .font_row_area
- cmp dx,162
+ cmp dx,94
  jae .font_scroll_down
  cmp word [V_FDSTART],0
  je .font_handled
@@ -392,9 +380,9 @@ vis_start_select:
  call redraw
  jmp .font_handled
 .font_scroll_down:
- cmp dx,290
+ cmp dx,222
  jb .font_row_area
- cmp dx,306
+ cmp dx,238
  jae .font_row_area
  mov ax,[V_FDSTART]
  cmp ax,font_count-10
@@ -407,9 +395,9 @@ vis_start_select:
  jb .font_cancel
  cmp cx,420
  jae .font_cancel
- cmp dx,306
+ cmp dx,238
  jae .font_buttons
- sub dx,146
+ sub dx,78
  cmp dx,0
  jl .font_cancel
  cmp dx,160
@@ -428,9 +416,9 @@ vis_start_select:
  mov ax,0x8000
  jmp vis_ret
 .font_buttons:
- cmp dx,342
+ cmp dx,274
  jb .font_cancel
- cmp dx,374
+ cmp dx,306
  jae .font_cancel
  cmp cx,154
  jb .font_cancel
@@ -623,11 +611,9 @@ paint_table:
  call set_area
  xor ax,ax
  xor bx,bx
- mov cx,540
- mov dx,350
+ mov cx,APP_W
+ mov dx,APP_H
  call fill_rect
- cmp word [V_PANEL],1
- je .info_page
  mov cx,FONT_UI
  mov dx,10
  mov ax,10
@@ -799,9 +785,18 @@ paint_table:
  mov si,copy_control
  mov cx,copy_control_end-copy_control
 .copy_status_draw:
- mov ax,160
- mov bx,327
+ ; errors in red in the header line, so the window can end below the grid
+ push si
+ push cx
+ mov ax,12
+ call set_text_color
+ pop cx
+ pop si
+ mov ax,140
+ mov bx,42
  call draw_text
+ mov ax,0
+ call set_text_color
 .copy_status_done:
  mov al,[V_SEL]
  cmp al,0x20
@@ -907,50 +902,15 @@ paint_table:
 .no_font_dialog:
  ret
 
-.info_page:
- call paint_info_page
- ret
-
-paint_info_page:
- mov cx,FONT_UI
- mov dx,10
- mov ax,10
- call set_font
- mov ax,24
- mov bx,78
- mov si,info_line1
- mov cx,info_line1_end-info_line1
- call draw_text
- mov bx,108
- mov si,info_line2
- mov cx,info_line2_end-info_line2
- call draw_text
- mov bx,138
- mov si,info_line3
- mov cx,info_line3_end-info_line3
- call draw_text
- mov bx,168
- mov si,info_line4
- mov cx,info_line4_end-info_line4
- call draw_text
- mov bx,198
- mov si,info_line5
- mov cx,info_line5_end-info_line5
- call draw_text
- mov bx,228
- mov si,build_stamp
- mov cx,build_stamp_end-build_stamp
- call draw_text
- ret
 
 paint_font_dialog:
  ; Compact modal picker in the style of GeoWrite's "Weitere Schriften".
  mov ax,8
  call set_area
  mov ax,126
- mov bx,108
+ mov bx,40
  mov cx,434
- mov dx,388
+ mov dx,320
  call fill_rect
  mov ax,0
  call set_text_color
@@ -960,7 +920,7 @@ paint_font_dialog:
  call set_font
  mov si,font_title
  mov ax,205
- mov bx,120
+ mov bx,52
  mov cx,font_title_end-font_title
  call draw_text
 
@@ -968,9 +928,9 @@ paint_font_dialog:
  mov ax,15
  call set_area
  mov ax,140
- mov bx,146
+ mov bx,78
  mov cx,410
- mov dx,306
+ mov dx,238
  call fill_rect
  mov word [V_FDROW],0
 .list_row:
@@ -992,7 +952,7 @@ paint_font_dialog:
  shl bx,1
  shl bx,1
  shl bx,1
- add bx,146
+ add bx,78
  mov cx,408
  mov dx,bx
  add dx,15
@@ -1018,7 +978,7 @@ paint_font_dialog:
  shl bx,1
  shl bx,1
  shl bx,1
- add bx,149
+ add bx,81
  mov cx,20
  call draw_text
  mov ax,15
@@ -1032,20 +992,20 @@ paint_font_dialog:
  mov ax,7
  call set_area
  mov ax,410
- mov bx,146
+ mov bx,78
  mov cx,432
- mov dx,306
+ mov dx,238
  call fill_rect
  mov ax,0
  call set_text_color
  mov si,up_arrow
  mov ax,417
- mov bx,157
+ mov bx,89
  mov cx,1
  call draw_text
  mov si,down_arrow
  mov ax,417
- mov bx,301
+ mov bx,233
  mov cx,1
  call draw_text
 
@@ -1062,7 +1022,7 @@ paint_font_dialog:
  call set_font
  mov si,font_sample
  mov ax,146
- mov bx,330
+ mov bx,262
  mov cx,font_sample_end-font_sample
  call draw_text
 
@@ -1070,14 +1030,14 @@ paint_font_dialog:
  mov ax,7
  call set_area
  mov ax,154
- mov bx,342
+ mov bx,274
  mov cx,246
- mov dx,374
+ mov dx,306
  call fill_rect
  mov ax,260
- mov bx,342
+ mov bx,274
  mov cx,352
- mov dx,374
+ mov dx,306
  call fill_rect
  mov ax,0
  call set_text_color
@@ -1087,17 +1047,17 @@ paint_font_dialog:
  call set_font
  mov si,apply_button
  mov ax,162
- mov bx,352
+ mov bx,284
  mov cx,apply_button_end-apply_button
  call draw_text
  mov si,close_button
  mov ax,271
- mov bx,352
+ mov bx,284
  mov cx,close_button_end-close_button
  call draw_text
  mov si,font_hint
  mov ax,146
- mov bx,382
+ mov bx,314
  mov cx,font_hint_end-font_hint
  call draw_text
  ret
@@ -1111,8 +1071,6 @@ charbuf: db 0
 clip_name: db 'Zeichensatz Tabelle',0
 font_title: db 'Weitere Schriften'
 font_title_end:
-build_stamp: db 'Build: 20261130-HILFECLIP2'
-build_stamp_end:
 font_label: db 'Schriftart:'
 font_label_end:
 dos_file_label: db 'DOS-Datei:'
@@ -1140,19 +1098,12 @@ copy_control: db 'Steuerzeichen nicht kopierbar'
 copy_control_end:
 copy_failed: db 'Clipboard-Fehler'
 copy_failed_end:
-info_line1: db 'Zeichensatztabelle Version 1.0'
-info_line1_end:
-info_line2: db 'f',0x9F,'r GeoWorks 1.*'
-info_line2_end:
-info_line3: db '2026 (c) Johannes M',0x9A,'ller, Syhra'
-info_line3_end:
-info_line4: db 'Apache-Lizenz 2.0'
-info_line4_end:
-info_line5: db 'GEOS-Zeichencodes 00 bis FF (kein Unicode).'
-info_line5_end:
 %include "fontlist.inc"
 
 %include "g1clip.inc"
+%include "info.inc"
+%include "berkwidth.inc"
+%include "logo.inc"
 G1_FINISH
 
 

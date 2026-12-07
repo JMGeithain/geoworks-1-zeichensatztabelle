@@ -32,7 +32,11 @@ zugehörigen `.FNT`-Datei.
   Flags `4000h`.
 - Das Anwendungsicon stammt aus `icon/icon_zst.pcx` und wird beim Bauen in
   GEOS-Monikergrößen umgewandelt.
-- **Datei** enthält *Zeichen kopieren* und *Info über Zeichensatz Tabelle*.
+- **Datei** enthält *Zeichen kopieren*, *Info über Zeichensatz Tabelle* und
+  *Verlassen* (das Menü ist als Motif-Dateimenü gekennzeichnet, Hint `0x4047`;
+  GeoWorks setzt *Verlassen* selbst dazu).
+- Das Fenster startet passend zum Inhalt (Fenster-Hint `0x4041` 7,2 am
+  Hauptfenster, wie bei Schnecke und Rechner).
 - **Info über Zeichensatz Tabelle** ist ein echter GeoWorks-Dialog nach dem
   Muster der BeispielApp 2.4: GeoWorks zeigt ihn mitten auf dem Bildschirm;
   Programmname, Version, JME-Logo, Copyright, Lizenz, Hinweis zum Zeichensatz
@@ -76,7 +80,7 @@ beenden, die Datei nach `GEOWORKS/WORLD` einer Testinstallation kopieren,
 GeoWorks neu starten und die App im GeoManager öffnen.
 
 Das Projekt verwendet den SDK-Adapter `ensemble12` (Kernel 622.3, UI 693.0)
-und 8086-NASM. `native_runtime_tested` ist für Build `20261207-INFODLG7`
-(Info-Fenster, neue Fenstergröße) wieder zurückgesetzt, bis er in GeoWorks 1.28
-geprüft ist. Build `20261130-HILFECLIP2` lief dort fehlerfrei.
+und 8086-NASM. `native_runtime_tested` ist gesetzt: Build `20261207-INFODLG7`
+wurde in GeoWorks 1.28 geprüft (Startgröße passend zur Tabelle, zentriertes
+Info-Fenster, ESC in Info- und Hilfe-Fenster, Datei-Menü mit Verlassen).
 

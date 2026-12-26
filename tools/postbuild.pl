@@ -9,13 +9,21 @@ use File::Basename qw(dirname);
 
 my ($in, $out, $icon_dir, $w, $h) = @ARGV;
 die "usage: postbuild.pl input.geo output.geo icon_dir width height\n" unless $h;
+# Datei als Ganzes binaer lesen; alle Aenderungen passieren danach im
+# Speicher auf dem Byte-String.
 sub slurp { open my $f, '<:raw', $_[0] or die "$_[0]: $!"; local $/; <$f> }
+# 16-Bit-Wort an einer Stelle ersetzen (little endian, wie GEOS es
+# erwartet); Grundbaustein aller Patches hier.
 sub set16 { my ($r,$at,$v)=@_; substr($$r,$at,2)=pack('v',$v) }
+# Basis-Offset einer Ressource im GEO finden, damit Patches relativ
+# dazu rechnen statt mit festen Dateipositionen.
 sub base {
     my ($ord,%o)=@_;
     pack('v14',0x3000,$ord,0,8,0,0,@{$o{sibling}//[0,0]},
       @{$o{child}//[0,0]},$o{moniker}//0,$o{accel}//0,$o{hints}//0,$o{states}//0xc000)
 }
+# Beschriftung eines Objekts bauen: Kopf mit Hotkey-Position, dann der
+# Text mit Null am Ende.
 sub moniker { my ($text,$mn)=@_; pack('vvCC',1,0,0,$mn//0xff).$text."\0" }
 
 my $g = from_bytes(slurp($in), $in);

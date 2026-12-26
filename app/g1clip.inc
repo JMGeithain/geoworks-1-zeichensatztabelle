@@ -22,6 +22,11 @@
 ; Usage:  DS:SI = text (GEOS character set), CX = length, CS:DX = item name
 ;         call g1_clip_text      ; CF = failed. All registers but AX kept.
 
+; Text in die Zwischenablage legen, unveraendert aus GeoZeit uebernommen;
+; die Reihenfolge der Aufrufe ist die des Textobjekts in UI.GEO (siehe
+; Kopf der Datei). Text- und Kopfblock werden per VMAttach an die
+; Clipboard-Datei gehaengt, Eigentuemer ist der eigene Prozess.
+; Carry meldet einen Fehler an copy_selected zurueck.
 g1_clip_text:
  push bx
  push cx

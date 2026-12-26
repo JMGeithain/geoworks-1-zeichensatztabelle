@@ -34,6 +34,9 @@ P_TITLE, P_HEAD, P_TEXT, P_SHORT, P_BULLET = 0x13, 0x0d, 0x0f, 0x11, 0x12
 
 paras = [(P_TITLE, E_TITLE, 'Zeichensatz Tabelle – Hilfe')]
 cur = None
+# Gesammelten Hilfetext-Abschnitt als Text- und Formatlauf schreiben;
+# die Formatlaeufe sagen GeoWorks, was Ueberschrift, Text oder
+# Aufzaehlung ist.
 def flush():
     global cur
     if cur: paras.append(cur)
@@ -68,6 +71,8 @@ for pid, ce, t in paras:
     text += t.encode('mac_roman') + b'\r'
 text = text[:-1] + b'\0'
 
+# Formatlaeufe zu einem Textstueck bauen: je Abschnitt Anfangsposition
+# und Art, wie sie das Hilfe-Textobjekt erwartet.
 def runs(chunk, lst):
     return struct.pack('<5H', chunk, 0, 0, 0, 0) + b''.join(struct.pack('<HH', p, k) for p, k in lst) + struct.pack('<HH', 0x8000, 0)
 

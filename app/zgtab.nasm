@@ -4,10 +4,17 @@
 ; 16 x 16 GEOS byte table, mouse/keyboard selection, clipboard copy.
 %include "ensemble12.inc"
 %define PROCESS_CLASS 0x40
+; Schriften: Berkeley fuer die Zeichen selbst, Bison fuer kleine
+; Beschriftungen, weil sie dort kompakter und besser lesbar ist.
+; Fenstermasse muessen zu build.sh passen, sonst startet das Fenster
+; in falscher Groesse und die Tabelle sitzt nicht im Rahmen.
 %define FONT_DEFAULT 0x0202         ; Berkeley bitmap font
 %define FONT_UI      0x0A00         ; Bison, compact labels and information
 %define APP_W 544                   ; view size: table frame 14..529 x 58..318
 %define APP_H 332                   ; plus 14 points margin (must match build.sh)
+; Rasterursprung und Zellmass: 16x16 Zellen, jede 32x16 Punkte. Daraus
+; rechnen paint_table und die Mausauswahl dieselben Positionen, damit
+; Klick und Bild nie auseinanderlaufen.
 %define GRID_X 16
 %define GRID_Y 60
 ; Glyph origins advance 32 points horizontally and 16 vertically.
@@ -16,6 +23,9 @@
 
 ; These locations follow the process-data layout used by the SDK application
 ; template. They are private application state, not GEOS API structures.
+; Prozessdaten an festen Offsets (SDK-Vorlage): Auswahl, Fenster, Code,
+; Zeile/Spalte, aktive Schrift und der Zustand der Schriftenliste.
+; V_ODS/V_OSI retten DS:SI der Oberflaeche ueber Methoden hinweg.
 %define V_SEL     0xAC
 %define V_WIN     0xAE
 %define V_CODE    0xB0
@@ -44,12 +54,19 @@
 %define VIS_RES   11
 %define VIS_CHUNK 0x22
 
+; Ansichts-Methoden kommen mit DS auf die Oberflaeche herein; deren
+; DS:SI wird gerettet und DS auf den Prozess gestellt. vis_ret stellt
+; den alten Zustand vor der Rueckkehr wieder her.
 %macro VIS_ENTER 0
  mov [es:V_ODS],ds
  mov [es:V_OSI],si
  push es
  pop ds
 %endmacro
+; Eine Zeile der Schriftenliste zeichnen: ausgewaehlte Zeile umgekehrt
+; (dunkel mit heller Schrift), Name in der Schrift selbst und ein
+; Muster daneben. Als Makro, weil die vier festen Schriften dieselbe
+; Zeile brauchen und nur Nummer, Schrift und Name wechseln.
 %macro FONT_ROW 3
  mov ax,0
  cmp word [V_FDSEL],%1
@@ -98,6 +115,9 @@ G1_METHOD 0x0049, info_exposed
 G1_METHOD 0x007b, info_kbd_char
 G1_METHOD 0x0c03, menu_info
 G1_METHOD 0x0c04, info_ok
+; Klassentabelle der Ansicht: Zeichnen, Tastatur, Maus und die Menue-
+; punkte Schriftwahl, Kopieren und Weitere Schriften. Zahl und Reihen-
+; folge muessen zu tools/postbuild.pl passen, das die Objekte baut.
 vis_class_table:
  db 'G1VISCLS'
  dw 10
@@ -108,6 +128,9 @@ vis_class_table:
  dw choose_berkeley,choose_roman,choose_sans,choose_mono
  dw choose_copy,choose_all_fonts
 
+; Prozessstart: Auswahl auf A setzen, damit der Kopierknopf sofort mit
+; einem druckbaren Zeichen geprueft werden kann, Standardschrift
+; Berkeley waehlen und an die Oberklasse weitergeben.
 app_open:
  push es
  pop ds
@@ -122,39 +145,57 @@ app_open:
  KCALL 489
  retf
 
+; Schliessen: Fenster als weg markieren und CX=0 melden, damit die
+; Oberflaeche nichts zurueckhaelt.
 app_close:
  xor cx,cx
  retf
 
+; Anmelden bei der Oberflaeche; der Aufbau passiert in app_open und
+; beim ersten Zeichnen.
 meta_attach:
  mov di,PROCESS_CLASS
  KCALL 489
  retf
 
+; Menue Schrift: Berkeley waehlen und die Tabelle damit neu aufbauen.
+; Die vier festen Schriften haben je einen eigenen Einsprung, weil das
+; Menue je Eintrag eine eigene Nachricht schickt.
 choose_berkeley:
  VIS_ENTER
  mov word [V_FONT],0x0202
  jmp font_changed
+; Menue Schrift: Roman waehlen, gemeinsamer Weg ueber font_changed.
 choose_roman:
  VIS_ENTER
  mov word [V_FONT],0x1000
  jmp font_changed
+; Menue Schrift: Sans waehlen, gemeinsamer Weg ueber font_changed.
 choose_sans:
  VIS_ENTER
  mov word [V_FONT],0x1200
  jmp font_changed
+; Menue Schrift: Mono waehlen, gemeinsamer Weg ueber font_changed.
 choose_mono:
  VIS_ENTER
  mov word [V_FONT],0x1a00
+; Schrift uebernommen: aktive Schrift merken, Schriftenliste schliessen
+; falls offen und alles neu zeichnen. Name und DOS-Dateiname in der
+; Kopfzeile kommen aus derselben Auswahl, damit sie zur Tabelle passen.
 font_changed:
  call redraw
  jmp vis_ret
 
+; Menue/Knopf Zeichen kopieren: das ausgewaehlte Zeichen in die
+; Zwischenablage, ueber copy_selected mit seiner Fehlerbehandlung.
 choose_copy:
  VIS_ENTER
  call copy_selected
  call redraw
  jmp vis_ret
+; Menue Weitere Schriften: die scrollbare Schriftenliste ueber der
+; Tabelle oeffnen. Sie ist selbst gezeichnet, weil es dafuer kein
+; fertiges GeoWorks-Element in dieser Form gibt.
 choose_all_fonts:
  VIS_ENTER
  call font_dialog_open
@@ -162,12 +203,17 @@ choose_all_fonts:
  call redraw
  jmp vis_ret
 
+; Ansicht geschlossen: Fenster als weg markieren, damit nichts mehr
+; malt, und die Nachricht an die Oberklasse weitergeben.
 view_closed:
  mov word [V_WIN],0
  mov di,PROCESS_CLASS
  KCALL 489
  retf
 
+; Zeichnen der Ansicht: Fenster als offen merken und paint_table mit
+; Kopfzeile, Raster und Knoepfen malen. Gespielt wird hier nichts,
+; die Tabelle ist reine Anzeige plus Auswahl.
 vis_draw:
  VIS_ENTER
  mov word [V_WIN],1
@@ -175,17 +221,23 @@ vis_draw:
  call paint_table
  jmp vis_ret
 
+; Fensterteil wieder sichtbar: an die Oberklasse weitergeben, die
+; darauf vis_draw aufruft; nur sie kennt den freigegebenen Bereich.
 vis_exposed:
  VIS_ENTER
  mov word [V_WIN],1
  mov ax,0x0049
  jmp vis_super
 
+; Rueckweg der Ansichts-Methoden: DS:SI der Oberflaeche wiederher-
+; stellen und fern zurueckkehren.
 vis_ret:
  mov si,[V_OSI]
  mov ds,[V_ODS]
  retf
 
+; Nachricht unveraendert an die Oberklasse weitergeben; dazu ES:SI und
+; DS wieder auf Objekt und Oberflaeche stellen.
 vis_super:
  push ds
  pop es
@@ -195,6 +247,10 @@ vis_super:
  KCALL 489
  retf
 
+; Tastatur: Pfeile bewegen die Auswahl im Raster (in der Schriften-
+; liste die Listenwahl), Enter uebernimmt, Esc schliesst die Liste,
+; K/C/Leertaste kopiert. Loslassen wird gefiltert; unbekannte Tasten
+; gehen an die Oberklasse, damit Menue-Hotkeys funktionieren.
 vis_kbd_char:
  VIS_ENTER
  cmp word [V_FDOPEN],0
@@ -317,6 +373,10 @@ vis_kbd_char:
  mov ax,0x007b
  jmp vis_super
 
+; Mausklick: je nach Lage Zelle auswaehlen, Schriftenliste bedienen
+; oder einen der beiden Knoepfe ausloesen. Die Bereiche stehen als
+; feste Rechtecke im Code, passend zu paint_table und der Liste.
+; Doppelklick kopiert das Zeichen gleich mit.
 vis_start_select:
  VIS_ENTER
  cmp word [V_FDOPEN],0
@@ -447,6 +507,9 @@ vis_start_select:
  mov ax,0x00c3
  jmp vis_super
 
+; Schriftenliste oeffnen: Auswahl auf die aktive Schrift setzen und
+; den sichtbaren Ausschnitt so scrollen, dass sie zu sehen ist
+; (font_keep_visible), dann neu zeichnen.
 font_dialog_open:
  mov word [V_FDSEL],0
  xor si,si
@@ -476,6 +539,9 @@ font_dialog_open:
 .start_ready:
  ret
 
+; Scrollposition der Schriftenliste so anpassen, dass die ausgewaehlte
+; Schrift im sichtbaren Bereich steht; sonst muesste man sie erst
+; suchen, obwohl sie schon ausgewaehlt ist.
 font_keep_visible:
  mov ax,[V_FDSEL]
  cmp ax,[V_FDSTART]
@@ -492,6 +558,10 @@ font_keep_visible:
 .done:
  ret
 
+; Ausgewaehltes Zeichen kopieren: Steuerzeichen (00-1F, 7F) sind nicht
+; kopierbar und melden das in der Kopfzeile; druckbare gehen ueber
+; g1_clip_text in die Zwischenablage, Erfolg oder Fehler wird angezeigt.
+; Rot in der Kopfzeile heisst Fehler, damit man ihn nicht uebersieht.
 copy_selected:
  mov al,[V_SEL]
  mov byte [V_COPY],2
@@ -516,6 +586,8 @@ copy_selected:
 .copy_done:
  ret
 
+; Alles neu zeichnen lassen: Grafikzustand holen, paint_table aufrufen,
+; Zustand freigeben. Gebraucht nach Schriftwechsel und Auswahl.
 redraw:
  cmp word [V_WIN],0
  je .done
@@ -544,6 +616,9 @@ redraw:
 .done:
  ret
 
+; Direktes Zeichnen vorbereiten: Ansicht sperren und ihren Grafik-
+; zustand holen, damit auch ausserhalb einer Expose-Nachricht gemalt
+; werden darf, etwa nach einem Klick.
 begin_direct:
  push si
  push bp
@@ -565,6 +640,8 @@ begin_direct:
  ret
 
 ; AX/BX = point, DS:SI = bytes, CX = byte count. GState remains in DI.
+; Text an einer Stelle in der aktuellen Schrift ausgeben; Laenge wird
+; uebergeben, weil die Texte keine Null am Ende haben.
 draw_text:
  push ds
  push cs
@@ -575,36 +652,50 @@ draw_text:
  pop ds
  ret
 
+; Fuellfarbe setzen; der Grafikzustand wird gerettet, weil Aufrufer
+; ihn weiter brauchen.
 set_area:
  push di
  KCALL 355                       ; GrSetAreaColor
  pop di
  ret
 
+; Textfarbe setzen, getrennt von der Fuellfarbe, weil GEOS beides
+; unabhaengig fuehrt.
 set_text_color:
  push di
  KCALL 359                       ; GrSetTextColor
  pop di
  ret
 
+; Textstil setzen (normal/fett/kursiv), etwa fuer die Kopfzeile.
 set_text_style:
  push di
  KCALL 362                       ; GrSetTextStyle
  pop di
  ret
 
+; Schrift und Groesse einstellen. Fuer Symbol- und LED-Schriften bleibt
+; der Schriftname in Berkeley, sonst waere er unlesbar; das entscheidet
+; der Aufrufer ueber das Spezial-Flag der Schriftliste.
 set_font:
  push di
  KCALL 366                       ; GrSetFont
  pop di
  ret
 
+; Rechteck direkt fuellen: Rasterhintergrund, Auswahl, Knoepfe, Liste.
 fill_rect:
  push di
  KCALL 336                       ; GrFillRect
  pop di
  ret
 
+; Ganzes Bild malen: Kopfzeile mit Titel, ausgewaehltem Code und
+; Schriftname samt DOS-Dateiname, darunter das 16x16-Raster mit den
+; Zeichen in der aktiven Schrift, Steuerzeichen als Code, Auswahl
+; hervorgehoben, unten die beiden echten Schaltflaechen. In den Zellen
+; stehen keine Hexcodes, der Code steht oben, damit das Raster ruhig wirkt.
 paint_table:
  ; white window background
  mov ax,15
@@ -903,6 +994,10 @@ paint_table:
  ret
 
 
+; Schriftenliste ueber der Tabelle malen: sichtbarer Ausschnitt der
+; Schriftliste mit Name und Muster je Zeile, Auswahl hervorgehoben,
+; dazu Uebernehmen- und Schliessen-Knopf und die Tastenhinweise.
+; Gescrollt wird ueber die Pfeile und Tasten, nicht mit Rollbalken.
 paint_font_dialog:
  ; Compact modal picker in the style of GeoWrite's "Weitere Schriften".
  mov ax,8
@@ -1061,7 +1156,11 @@ paint_font_dialog:
  mov cx,font_hint_end-font_hint
  call draw_text
  ret
+; Hexziffern fuer die Code-Anzeige in der Kopfzeile; der Code wird als
+; zwei Ziffern aus dieser Tabelle zusammengesetzt statt gerechnet.
 hexchars: db '0123456789ABCDEF'
+; Feste Texte der Kopfzeile und Knoepfe im GEOS-Zeichensatz; Umlaute
+; stehen als Bytewerte darin, weil die Quelle ASCII bleiben soll.
 title: db 'Zeichensatz Tabelle - GEOS 1'
 title_end:
 status: db 'Auswahl: 0x'

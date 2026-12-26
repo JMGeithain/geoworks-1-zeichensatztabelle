@@ -30,6 +30,8 @@ SIZES = {
 }
 
 
+# PCX-Vorlage lesen: Kopf, Bilddaten, Palette. Nur das Format der
+# eigenen Vorlagen, kein allgemeiner PCX-Leser.
 def read_pcx(path):
     data = path.read_bytes()
     if len(data) < 897 or data[0] != 10 or data[2] != 1 or data[3] != 8 or data[65] != 1:
@@ -75,6 +77,7 @@ def resize_fit(src, width, height):
     return out
 
 
+# Zeile nach PackBits kodieren, das Format der GEOS-Moniker-Bilder.
 def packbits(row):
     out, i = bytearray(), 0
     while i < len(row):
@@ -96,6 +99,8 @@ def packbits(row):
     return out
 
 
+# Aus dem Bild einen GEOS-Moniker in verlangter Groesse und Farbtiefe
+# bauen, inklusive Kopf mit Typ und Massen.
 def make_moniker(image, palette, width, height, vmtype, color):
     img = resize_fit(image, width, height)
     bitmap = bytearray()
@@ -121,6 +126,7 @@ def make_moniker(image, palette, width, height, vmtype, color):
     return struct.pack("<BHH", vmtype, width, height) + b"\x1a" + struct.pack("<H", len(bmp)) + bmp + b"\0"
 
 
+# Symbol in allen Moniker-Groessen erzeugen und fuer den Packer ablegen.
 def main():
     source = Path(sys.argv[1])
     outdir = Path(sys.argv[2])

@@ -1,5 +1,9 @@
 ; Snapshot of the installed FNT files used by the GeoWrite-style font picker.
 ; Record: FontID word, 20-byte name, 1-byte special-preview flag, 9-byte padding.
+; Momentaufnahme der installierten Schriftdateien (FONT und FONT_EURO)
+; der verwendeten GeoWorks-Installation: je Schrift FontID, Name und
+; Spezial-Flag fuer unlesbare Vorschau. Erzeugte Daten, von Hand nicht
+; pflegen; bei anderer Installation neu erzeugen.
 font_count equ 105
 font_records:
  dw 0x1202

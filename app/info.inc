@@ -18,6 +18,8 @@
 ;   GrBeginUpdate 446, GrEndUpdate 447, ObjCallSuperNoLock 489
 
 ; Datei > Info ueber Zeichensatz Tabelle
+; Info-Menuepunkt: echten GeoWorks-Dialog per Nachricht oeffnen lassen.
+; GeoWorks zentriert ihn selbst; gemalt wird nur sein Inhalt hier.
 menu_info:
  mov word [V_INFO],1
  mov ax,0x4197                    ; MSG_GEN_INTERACTION_INITIATE
@@ -26,11 +28,15 @@ menu_info:
  retf
 
 ; OK in the info dialog (closes itself via state 0x80)
+; OK im Info-Dialog: der Dialog schliesst sich ueber seinen Zustand
+; selbst, hier wird nur das Merkzeichen geloescht.
 info_ok:
  mov word [V_INFO],0
  retf
 
 ; ESC closes the open info dialog
+; Tastatur im Info-Dialog: ESC schliesst, alles andere geht an die
+; Oberflaeche weiter (Enter fuer OK).
 info_kbd_char:
  test dl,0x81                     ; release / shift keys: pass on
  jnz .pass
@@ -49,6 +55,8 @@ info_kbd_char:
  retf
 
 ; AX message, SI chunk in the interface block
+; Nachricht an ein Oberflaechen-Objekt senden: Handle holen, ObjMessage
+; rufen, Register der Aufrufer retten.
 ui_call:
  push bx
  push di
@@ -62,6 +70,9 @@ ui_call:
  pop bx
  ret
 
+; Info-Ansicht neu zeichnen: Grafikzustand anlegen, Update beginnen,
+; paint_info, Zustand freigeben. Jede Expose-Nachricht an den Prozess
+; kommt von hier, weil die Hauptansicht der Oberflaeche gehoert.
 info_exposed:
  mov di,cx
  KCALL 211                        ; GrCreateState
@@ -73,6 +84,8 @@ info_exposed:
  retf
 
 ; DI = gstate: size to V_FW/V_FH, origin on the visible corner
+; Groesse der Info-Ansicht merken und den Ursprung auf die sichtbare
+; Ecke legen, damit alle Zeilen relativ dazu zentriert werden koennen.
 info_bounds:
  push di
  KCALL 440                        ; GrGetWinBounds
@@ -104,6 +117,9 @@ info_bounds:
  ret
 
 ; Everything centred, like "Info ueber FreeGEOS Test" / BeispielApp
+; Info-Inhalt malen: graue Flaeche, Logo und alle Zeilen zentriert.
+; Die Zentrierung rechnet mit den Berkeley-Breiten, weil Berkeley
+; keine gleich breiten Zeichen hat.
 paint_info:
  mov al,C_DLG
  call info_fill
@@ -156,6 +172,7 @@ paint_info:
  jmp center_cs
 
 ; AL = colour: fill the whole view
+; Ganze Info-Flaeche in einer Farbe fuellen, als Grund fuer Logo und Text.
 info_fill:
  push di
  xor ah,ah
@@ -170,6 +187,7 @@ info_fill:
  pop di
  ret
 
+; Textfarbe fuer die Info-Zeilen setzen.
 info_tcol:
  push di
  xor ah,ah
@@ -178,6 +196,8 @@ info_tcol:
  ret
 
 ; AX = point size (9, 10, 12, 14, 18), Berkeley, plain
+; Berkeley in der verlangten Groesse einstellen und die passende
+; Breitentabelle merken, damit center_cs richtig zentriert.
 info_font:
  push di
  mov bx,bw9
@@ -208,6 +228,8 @@ info_font:
  ret
 
 ; CS:SI NUL text, centred horizontally at line BX
+; Nullterminierten Text mittig in der Info-Flaeche ausgeben: Breite aus
+; der Tabelle summieren und um die halbe Breite versetzt starten.
 center_cs:
  push bx
  xor dx,dx                        ; width in pixels
@@ -247,6 +269,8 @@ center_cs:
  ret
 
 ; Texts in the GEOS character set: 0x9A o-umlaut, 0x9F u-umlaut, 0xA9 (c)
+; Texte des Info-Fensters im GEOS-Zeichensatz (0x9A oe, 0x9F ue,
+; 0xA9 Copyright); die Buildkennung steht nur hier, nicht im Hauptfenster.
 s_name:  db 'Zeichensatz Tabelle',0
 s_ver:   db 'Version 1.0',0
 s_for:   db 'f',0x9F,'r GeoWorks 1.*',0
